@@ -1,0 +1,35 @@
+name: Build iOS IPA
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unzip project
+        run: unzip -q LessonWidgetiOS.zip
+      - name: Install tools
+        run: brew install xcodegen ldid
+      - name: Generate Xcode project
+        working-directory: LessonWidgetiOS
+        run: xcodegen generate
+      - name: Build (unsigned)
+        working-directory: LessonWidgetiOS
+        run: |
+          xcodebuild -project LessonWidget.xcodeproj -scheme LessonWidget -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+      - name: Package IPA
+        working-directory: LessonWidgetiOS
+        run: |
+          APP=build/Build/Products/Release-iphoneos/LessonWidget.app
+          ldid -SConfig/App.entitlements "$APP/LessonWidget"
+          ldid -SConfig/Widget.entitlements "$APP/PlugIns/LessonWidgetExtension.appex/LessonWidgetExtension"
+          mkdir Payload
+          cp -R "$APP" Payload/
+          zip -qr LessonWidget.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LessonWidget-ipa
+          path: LessonWidgetiOS/LessonWidget.ipa
